@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DoomIntroMask } from '../components/DoomIntroMask';
 import { PresentationStage } from '../components/PresentationStage';
 import { useChronometer } from '../hooks/useChronometer';
-import { shouldShowIntroMask } from '../utils/timerLogic';
+import { shouldShowIntroMask, EIGHT_HOURS_MS } from '../utils/timerLogic';
+import { fetchRemoteTimerState, useTimerRealtime, type RemoteTimerState } from '../lib/remoteTimer';
 
 export function EventPage() {
   const chronometer = useChronometer({
@@ -24,24 +25,40 @@ export function EventPage() {
     );
   });
 
+  const lastRemoteStartRef = useRef<string | null>(null);
+
+  const applyRemoteState = useCallback((state: RemoteTimerState) => {
+    if (!state.is_running || !state.started_at || lastRemoteStartRef.current === state.started_at) return;
+    const startedAtMs = new Date(state.started_at).getTime();
+    if (!Number.isFinite(startedAtMs)) return;
+    lastRemoteStartRef.current = state.started_at;
+    const elapsedMs = Math.max(0, Date.now() - startedAtMs);
+    setShowIntroMask(false);
+    chronometer.resetTimer(EIGHT_HOURS_MS, false);
+    chronometer.seekToProgress(Math.min(1, elapsedMs / EIGHT_HOURS_MS), false);
+    chronometer.toggleRunning();
+  }, [chronometer.resetTimer, chronometer.seekToProgress, chronometer.toggleRunning]);
+
+  useTimerRealtime(applyRemoteState);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchRemoteTimerState()
+      .then((state) => { if (!cancelled && state) applyRemoteState(state); })
+      .catch((error) => console.error('Could not restore Supabase timer state:', error));
+    return () => { cancelled = true; };
+  }, [applyRemoteState]);
+
   const handleMaskRevealComplete = useCallback(() => {
     setShowIntroMask(false);
     chronometer.startAfterIntroMask();
   }, [chronometer.startAfterIntroMask]);
 
-  // Silent keyboard controls (Space toggles pause/resume, R resets to 08:00:00) once mask is cleared
   useEffect(() => {
     if (showIntroMask) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT')
-      ) {
-        return;
-      }
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
       if (e.code === 'Space') {
         e.preventDefault();
         chronometer.toggleRunning();
@@ -74,7 +91,6 @@ export function EventPage() {
         onResetTime={() => chronometer.resetTimer(undefined, false)}
         onSeekProgress={chronometer.seekToProgress}
       />
-
       {showIntroMask && <DoomIntroMask onRevealComplete={handleMaskRevealComplete} />}
     </main>
   );
