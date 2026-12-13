@@ -37,6 +37,37 @@ export function useTimerRealtime(onState: (state: RemoteTimerState) => void) {
   const callbackRef = useRef(onState);
   callbackRef.current = onState;
 
+  // REST safety-net: if a browser/proxy drops a Realtime event, the
+  // physical-button start still appears without a manual page refresh.
+  useEffect(() => {
+    let cancelled = false;
+    let timeoutId: number | undefined;
+    let lastSeenSignature = '';
+
+    const poll = async () => {
+      try {
+        const state = await fetchRemoteTimerState();
+        if (!cancelled && state) {
+          const signature = [state.is_running, state.started_at ?? '', state.source ?? '', state.device_id ?? ''].join('|');
+          if (signature !== lastSeenSignature) {
+            lastSeenSignature = signature;
+            callbackRef.current(state);
+          }
+        }
+      } catch (error) {
+        console.error('Could not sync timer state:', error);
+      } finally {
+        if (!cancelled) timeoutId = window.setTimeout(poll, 750);
+      }
+    };
+
+    void poll();
+    return () => {
+      cancelled = true;
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
+  }, []);
+
   useEffect(() => {
     let socket: WebSocket | null = null;
     let heartbeatId: number | undefined;
