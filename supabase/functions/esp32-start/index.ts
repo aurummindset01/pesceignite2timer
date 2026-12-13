@@ -1,12 +1,12 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-const DEVICE_TOKEN = "slusbquvj7dlrlwj1q9ra0dl6c959mwi0smef8gso2s4t8jeczrluelen61wkn57opz75hhhi30fa0bp2ijj";
+const DEVICE_TOKEN = Deno.env.get("ESP32_DEVICE_TOKEN") ?? "";
 const corsHeaders = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"content-type, x-device-token","Access-Control-Allow-Methods":"POST, OPTIONS"};
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", {headers:corsHeaders});
   if (req.method !== "POST") return Response.json({error:"Method not allowed"},{status:405,headers:corsHeaders});
   const supplied=req.headers.get("x-device-token")??"";
-  if (supplied.length!==DEVICE_TOKEN.length || supplied!==DEVICE_TOKEN) return Response.json({error:"Unauthorized device"},{status:401,headers:corsHeaders});
+  if (!DEVICE_TOKEN || supplied.length!==DEVICE_TOKEN.length || supplied!==DEVICE_TOKEN) return Response.json({error:"Unauthorized device"},{status:401,headers:corsHeaders});
   let body: {device_id?:string;event?:string};
   try { body=await req.json(); } catch { return Response.json({error:"Invalid JSON"},{status:400,headers:corsHeaders}); }
   if(body.event!=="START") return Response.json({error:"Only START events are accepted"},{status:400,headers:corsHeaders});
