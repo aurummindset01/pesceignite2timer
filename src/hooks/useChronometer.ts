@@ -21,6 +21,7 @@ import {
   type PeriodicEffectEvent,
 } from '../utils/timerLogic';
 import { playFinalTenSecondTension } from '../utils/soundEffects';
+import type { CompletionBlastStage } from '../components/FinalDetonationOverlay';
 
 export interface HourlyDoomAnnouncement extends HourlyDoomCrossing {
   id: number;
@@ -104,6 +105,9 @@ export function useChronometer(options: UseChronometerOptions = {}) {
   const [activeHourlyDoom, setActiveHourlyDoom] = useState<HourlyDoomAnnouncement | null>(null);
   const [activeDoomWelcome, setActiveDoomWelcome] = useState<DoomWelcomeAnnouncement | null>(null);
   const [lastSoundCue, setLastSoundCue] = useState<string | null>(null);
+  const [completionBlastStage, setCompletionBlastStage] = useState<CompletionBlastStage>(() =>
+    restored && restored.remainingMs <= 0 ? 'blank' : 'none',
+  );
   const [effectLogs, setEffectLogs] = useState<EffectLogEntry[]>([
     {
       id: 1,
@@ -178,6 +182,10 @@ export function useChronometer(options: UseChronometerOptions = {}) {
     setActiveDoomWelcome(null);
   }, []);
 
+  const completeFinalExplosion = useCallback(() => {
+    setCompletionBlastStage('blank');
+  }, []);
+
   const scheduleDoomWelcome = useCallback((delayMs: number) => {
     if (doomWelcomeTimerRef.current) {
       window.clearTimeout(doomWelcomeTimerRef.current);
@@ -243,41 +251,55 @@ export function useChronometer(options: UseChronometerOptions = {}) {
         remainingRef.current = next;
 
         if (autoEffectsRef.current) {
-          const hourlyCross = detectHourlyCrossing(prev, next);
-          if (hourlyCross) {
+          // On exact completion (00:00:00.000): stop timer, explode the final bomb, and turn page blank
+          if (next === 0) {
             if (doomLaunchDelayTimerRef.current) {
               window.clearTimeout(doomLaunchDelayTimerRef.current);
               doomLaunchDelayTimerRef.current = null;
             }
-
-            if (isWholeHourCheckpoint(hourlyCross)) {
-              // On every 1-hour interval: trigger bomb blast FIRST, then launch Dr. Doom's 5 revolutions right after
-              setBlastBanner(getBlastBannerText('hourly', hourlyCross));
-              setIgnitionBlastKey((k) => k + 1);
-              setPulseKey((k) => k + 1);
-              setShineKey((k) => k + 1);
-              doomLaunchDelayTimerRef.current = window.setTimeout(() => {
+            setActiveBanner(null);
+            setActiveHourlyDoom(null);
+            setActiveDoomWelcome(null);
+            playFinalTenSecondTension(0);
+            setLastSoundCue('final-0');
+            setCompletionBlastStage('exploding');
+          } else {
+            const hourlyCross = detectHourlyCrossing(prev, next);
+            if (hourlyCross) {
+              if (doomLaunchDelayTimerRef.current) {
+                window.clearTimeout(doomLaunchDelayTimerRef.current);
                 doomLaunchDelayTimerRef.current = null;
+              }
+
+              if (isWholeHourCheckpoint(hourlyCross)) {
+                // On every 1-hour interval: trigger bomb blast FIRST, then launch Dr. Doom's 3 revolutions right after
+                setBlastBanner(getBlastBannerText('hourly', hourlyCross));
+                setIgnitionBlastKey((k) => k + 1);
+                setPulseKey((k) => k + 1);
+                setShineKey((k) => k + 1);
+                doomLaunchDelayTimerRef.current = window.setTimeout(() => {
+                  doomLaunchDelayTimerRef.current = null;
+                  const id = hourlyDoomIdRef.current++;
+                  setActiveHourlyDoom({ id, ...hourlyCross });
+                }, 1900);
+              } else {
+                // Half-hour checkpoint: Dr. Doom orbits immediately
                 const id = hourlyDoomIdRef.current++;
                 setActiveHourlyDoom({ id, ...hourlyCross });
-              }, 1900);
-            } else {
-              // Half-hour checkpoint: Dr. Doom orbits immediately
-              const id = hourlyDoomIdRef.current++;
-              setActiveHourlyDoom({ id, ...hourlyCross });
+              }
             }
-          }
 
-          const periodic = detectPeriodicEffect(prev, next);
-          if (periodic) {
-            triggerPulse(periodic);
-          }
+            const periodic = detectPeriodicEffect(prev, next);
+            if (periodic) {
+              triggerPulse(periodic);
+            }
 
-          // Tension-building sound effect ONLY during the final 10 seconds (10..1..0)
-          const finalTenCue = detectFinalTenSecondCue(prev, next);
-          if (finalTenCue !== null) {
-            playFinalTenSecondTension(finalTenCue);
-            setLastSoundCue(`final-${finalTenCue}`);
+            // Intense non-ticking overload tension ONLY during the final 10 seconds (10..1)
+            const finalTenCue = detectFinalTenSecondCue(prev, next);
+            if (finalTenCue !== null && finalTenCue > 0) {
+              playFinalTenSecondTension(finalTenCue);
+              setLastSoundCue(`final-${finalTenCue}`);
+            }
           }
         }
 
@@ -361,6 +383,7 @@ export function useChronometer(options: UseChronometerOptions = {}) {
     setRemainingMs(EIGHT_HOURS_MS);
     isRunningRef.current = true;
     setIsRunning(true);
+    setCompletionBlastStage('none');
     setPulseKey((k) => k + 1);
     setShineKey((k) => k + 1);
     scheduleDoomWelcome(250);
@@ -386,6 +409,7 @@ export function useChronometer(options: UseChronometerOptions = {}) {
       setActiveHourlyDoom(null);
       setActiveDoomWelcome(null);
       setLastSoundCue(null);
+      setCompletionBlastStage('none');
       if (clamped === EIGHT_HOURS_MS) {
         pushLog('Chronometer Reset', 'Restored countdown duration to 08:00:00.000.');
       } else {
@@ -427,10 +451,18 @@ export function useChronometer(options: UseChronometerOptions = {}) {
         if (targetMs <= 0) {
           isRunningRef.current = false;
           setIsRunning(false);
-        } else if (shouldResume) {
-          isRunningRef.current = true;
-          setIsRunning(true);
+          playFinalTenSecondTension(0);
+          setLastSoundCue('final-0');
+          setCompletionBlastStage('exploding');
+        } else {
+          setCompletionBlastStage('none');
+          if (shouldResume) {
+            isRunningRef.current = true;
+            setIsRunning(true);
+          }
         }
+      } else if (targetMs > 0) {
+        setCompletionBlastStage('none');
       }
     },
     [],
@@ -460,6 +492,8 @@ export function useChronometer(options: UseChronometerOptions = {}) {
     clearHourlyDoom,
     activeDoomWelcome,
     clearDoomWelcome,
+    completionBlastStage,
+    completeFinalExplosion,
     lastSoundCue,
     effectLogs,
     toggleRunning,

@@ -132,7 +132,7 @@ function easeOutExpo(t: number): number {
 
 function createBombSchedule(): BombEvent[] {
   return [
-    { triggerMs: 140, xRatio: 0.5, yRatio: 0.48, power: 1.05, fired: false },
+    { triggerMs: 60, xRatio: 0.5, yRatio: 0.48, power: 1.15, fired: false },
     { triggerMs: 960, xRatio: 0.34, yRatio: 0.38, power: 0.9, fired: false },
     { triggerMs: 1820, xRatio: 0.67, yRatio: 0.42, power: 0.95, fired: false },
     { triggerMs: 2620, xRatio: 0.44, yRatio: 0.64, power: 1.0, fired: false },

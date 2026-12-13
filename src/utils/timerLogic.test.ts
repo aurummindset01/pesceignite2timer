@@ -5,6 +5,7 @@ import {
   DOOM_WELCOME_DURATION_MS,
   DOOM_WELCOME_MESSAGE,
   EIGHT_HOURS_MS,
+  FINAL_EXPLOSION_DURATION_MS,
   FINAL_TENSION_WINDOW_MS,
   INTRO_MASK_CRACK_DURATION_MS,
   advanceLogoIndex,
@@ -13,6 +14,7 @@ import {
   computeClockHands,
   computeDoomOrbitAngle,
   computeDoomWelcomeState,
+  computeFinalExplosionStage,
   computeIntroCrackProgress,
   detectFinalTenSecondCue,
   detectHourlyCrossing,
@@ -27,6 +29,22 @@ import {
   shouldTriggerIgnitionBlast,
   type AgendaItem,
 } from './timerLogic';
+
+test('computeFinalExplosionStage explodes then fades smoothly into a blank blackout screen', () => {
+  assert.equal(FINAL_EXPLOSION_DURATION_MS, 2_300);
+
+  const start = computeFinalExplosionStage(0);
+  assert.equal(start.stage, 'exploding');
+  assert.equal(start.blackoutOpacity, 0);
+
+  const mid = computeFinalExplosionStage(1_500);
+  assert.equal(mid.stage, 'exploding');
+  assert.ok(mid.blackoutOpacity > 0.3 && mid.blackoutOpacity < 0.9);
+
+  const done = computeFinalExplosionStage(FINAL_EXPLOSION_DURATION_MS);
+  assert.equal(done.stage, 'blank');
+  assert.equal(done.blackoutOpacity, 1);
+});
 
 test('detectFinalTenSecondCue fires exclusively for final 10 seconds (10 down to 0) without double-firing', () => {
   assert.equal(FINAL_TENSION_WINDOW_MS, 10_000);

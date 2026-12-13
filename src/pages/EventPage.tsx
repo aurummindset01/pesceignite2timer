@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DoomIntroMask } from '../components/DoomIntroMask';
+import { FinalDetonationOverlay } from '../components/FinalDetonationOverlay';
 import { PresentationStage } from '../components/PresentationStage';
 import { useChronometer } from '../hooks/useChronometer';
 import { shouldShowIntroMask, EIGHT_HOURS_MS } from '../utils/timerLogic';
@@ -66,7 +67,9 @@ export function EventPage() {
       return;
     }
     chronometer.seekToProgress(Math.min(1, elapsedMs / EIGHT_HOURS_MS), false);
-    chronometer.toggleRunning();
+    if (elapsedMs < EIGHT_HOURS_MS) {
+      chronometer.toggleRunning();
+    }
     setShowIntroMask(false);
   }, [chronometer.resetTimer, chronometer.seekToProgress, chronometer.toggleRunning]);
 
@@ -115,7 +118,7 @@ export function EventPage() {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
-      if (e.code === 'Space') {
+      if (e.code === 'Space' && chronometer.completionBlastStage === 'none') {
         e.preventDefault();
         chronometer.toggleRunning();
       } else if (e.key === 'r' || e.key === 'R') {
@@ -124,7 +127,18 @@ export function EventPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showIntroMask, chronometer.toggleRunning, handleResetTime]);
+  }, [showIntroMask, chronometer.completionBlastStage, chronometer.toggleRunning, handleResetTime]);
+
+  if (chronometer.completionBlastStage === 'blank' && !showIntroMask) {
+    return (
+      <main
+        data-testid="final-blank-screen"
+        data-completion-stage="blank"
+        data-last-sound-cue={chronometer.lastSoundCue ?? ''}
+        className="fixed inset-0 h-full w-full bg-black overflow-hidden"
+      />
+    );
+  }
 
   return (
     <main className="relative z-10 h-full w-full overflow-hidden flex flex-col">
@@ -150,6 +164,10 @@ export function EventPage() {
       {showIntroMask && (
         <DoomIntroMask autoStart={remoteIntroRef.current} onRevealComplete={handleMaskRevealComplete} />
       )}
+      <FinalDetonationOverlay
+        stage={chronometer.completionBlastStage}
+        onExplosionFinished={chronometer.completeFinalExplosion}
+      />
     </main>
   );
 }

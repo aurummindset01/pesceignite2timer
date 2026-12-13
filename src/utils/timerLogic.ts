@@ -249,6 +249,36 @@ export function computeDoomWelcomeState(
 
 export const INTRO_MASK_CRACK_DURATION_MS = 10_000;
 export const FINAL_TENSION_WINDOW_MS = 10_000;
+export const FINAL_EXPLOSION_DURATION_MS = 2_300;
+
+export interface FinalExplosionProgress {
+  stage: 'exploding' | 'blank';
+  progress: number;
+  blackoutOpacity: number;
+}
+
+export function computeFinalExplosionStage(
+  elapsedMs: number,
+  durationMs = FINAL_EXPLOSION_DURATION_MS,
+): FinalExplosionProgress {
+  const safeElapsed = Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0);
+  if (durationMs <= 0 || safeElapsed >= durationMs) {
+    return {
+      stage: 'blank',
+      progress: 1,
+      blackoutOpacity: 1,
+    };
+  }
+  const progress = safeElapsed / durationMs;
+  // Explosion fills the screen first, then dark blackout overtakes smoothly from 38% -> 94%
+  const blackoutRaw = (progress - 0.38) / 0.56;
+  const blackoutOpacity = Math.min(1, Math.max(0, blackoutRaw));
+  return {
+    stage: 'exploding',
+    progress,
+    blackoutOpacity,
+  };
+}
 
 /**
  * Detects exact whole-second audio cue triggers exclusively within the final 10 seconds
