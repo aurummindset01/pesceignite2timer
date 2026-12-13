@@ -2,12 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DOOM_ORBIT_REVOLUTIONS,
+  DOOM_WELCOME_DURATION_MS,
+  DOOM_WELCOME_MESSAGE,
   EIGHT_HOURS_MS,
+  INTRO_MASK_CRACK_DURATION_MS,
   advanceLogoIndex,
   calculateRemainingMsFromRatio,
   clampRemainingMs,
   computeClockHands,
   computeDoomOrbitAngle,
+  computeDoomWelcomeState,
+  computeIntroCrackProgress,
   detectHourlyCrossing,
   detectPeriodicEffect,
   formatCountdown,
@@ -16,9 +21,61 @@ import {
   getBlastBannerText,
   getReactorAlertPhase,
   isWholeHourCheckpoint,
+  shouldShowIntroMask,
   shouldTriggerIgnitionBlast,
   type AgendaItem,
 } from './timerLogic';
+
+test('computeDoomWelcomeState enlarges Dr. Doom to announce Welcome to Doomsday and returns cleanly', () => {
+  assert.equal(DOOM_WELCOME_MESSAGE, 'Welcome to Doomsday!');
+  assert.equal(DOOM_WELCOME_DURATION_MS, 6_400);
+
+  const rising = computeDoomWelcomeState(300);
+  assert.equal(rising.phase, 'rising');
+  assert.ok(rising.scale > 1 && rising.scale < 3.15);
+
+  const speaking = computeDoomWelcomeState(2_500);
+  assert.equal(speaking.phase, 'speaking');
+  assert.ok(speaking.scale >= 3.0);
+  assert.equal(speaking.bubbleOpacity, 1);
+
+  const returning = computeDoomWelcomeState(5_900);
+  assert.equal(returning.phase, 'returning');
+  assert.ok(returning.scale > 1 && returning.scale < 3.15);
+  assert.equal(returning.bubbleOpacity, 0);
+
+  const done = computeDoomWelcomeState(DOOM_WELCOME_DURATION_MS);
+  assert.equal(done.phase, 'complete');
+  assert.equal(done.scale, 1);
+  assert.equal(done.bubbleOpacity, 0);
+});
+
+test('computeIntroCrackProgress tracks 10-second cracking and shattering phases accurately', () => {
+  assert.equal(INTRO_MASK_CRACK_DURATION_MS, 10_000);
+  const start = computeIntroCrackProgress(0, 14);
+  assert.equal(start.countdownSeconds, 10);
+  assert.equal(start.stage, 'cracking');
+  assert.equal(start.activeCrackCount, 1);
+
+  const mid = computeIntroCrackProgress(5000, 14);
+  assert.equal(mid.countdownSeconds, 5);
+  assert.equal(mid.stage, 'cracking');
+  assert.ok(mid.activeCrackCount >= 7);
+
+  const shatter = computeIntroCrackProgress(9100, 14);
+  assert.equal(shatter.countdownSeconds, 1);
+  assert.equal(shatter.stage, 'shattering');
+  assert.equal(shatter.activeCrackCount, 14);
+
+  const done = computeIntroCrackProgress(10_000, 14);
+  assert.equal(done.countdownSeconds, 0);
+  assert.equal(done.stage, 'complete');
+
+  assert.equal(shouldShowIntroMask(EIGHT_HOURS_MS, false, false), true);
+  assert.equal(shouldShowIntroMask(EIGHT_HOURS_MS, false, true), false);
+  assert.equal(shouldShowIntroMask(EIGHT_HOURS_MS, true, false), false);
+  assert.equal(shouldShowIntroMask(4 * 3_600_000, false, false), false);
+});
 
 test('computeDoomOrbitAngle sweeps exactly 5 full 360-degree revolutions smoothly', () => {
   assert.equal(DOOM_ORBIT_REVOLUTIONS, 5);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PARTNER_LOGOS } from '../data/igniteEvent';
 import {
+  DOOM_WELCOME_MESSAGE,
   EIGHT_HOURS_MS,
   advanceLogoIndex,
   calculateRemainingMsFromRatio,
@@ -21,6 +22,11 @@ import {
 
 export interface HourlyDoomAnnouncement extends HourlyDoomCrossing {
   id: number;
+}
+
+export interface DoomWelcomeAnnouncement {
+  id: number;
+  message: string;
 }
 
 export interface EffectLogEntry {
@@ -94,6 +100,7 @@ export function useChronometer(options: UseChronometerOptions = {}) {
   const [blastBanner, setBlastBanner] = useState<BlastBannerCopy>(() => getBlastBannerText('start'));
   const [activeBanner, setActiveBanner] = useState<PeriodicEffectEvent | null>(null);
   const [activeHourlyDoom, setActiveHourlyDoom] = useState<HourlyDoomAnnouncement | null>(null);
+  const [activeDoomWelcome, setActiveDoomWelcome] = useState<DoomWelcomeAnnouncement | null>(null);
   const [effectLogs, setEffectLogs] = useState<EffectLogEntry[]>([
     {
       id: 1,
@@ -112,8 +119,10 @@ export function useChronometer(options: UseChronometerOptions = {}) {
   const autoEffectsRef = useRef(autoEffects);
   const bannerTimerRef = useRef<number | null>(null);
   const doomLaunchDelayTimerRef = useRef<number | null>(null);
+  const doomWelcomeTimerRef = useRef<number | null>(null);
   const logIdRef = useRef<number>(2);
   const hourlyDoomIdRef = useRef<number>(1);
+  const doomWelcomeIdRef = useRef<number>(1);
 
   remainingRef.current = remainingMs;
   isRunningRef.current = isRunning;
@@ -160,6 +169,22 @@ export function useChronometer(options: UseChronometerOptions = {}) {
 
   const clearHourlyDoom = useCallback(() => {
     setActiveHourlyDoom(null);
+  }, []);
+
+  const clearDoomWelcome = useCallback(() => {
+    setActiveDoomWelcome(null);
+  }, []);
+
+  const scheduleDoomWelcome = useCallback((delayMs: number) => {
+    if (doomWelcomeTimerRef.current) {
+      window.clearTimeout(doomWelcomeTimerRef.current);
+      doomWelcomeTimerRef.current = null;
+    }
+    doomWelcomeTimerRef.current = window.setTimeout(() => {
+      doomWelcomeTimerRef.current = null;
+      const id = doomWelcomeIdRef.current++;
+      setActiveDoomWelcome({ id, message: DOOM_WELCOME_MESSAGE });
+    }, delayMs);
   }, []);
 
   const cycleLogo = useCallback(
@@ -272,6 +297,9 @@ export function useChronometer(options: UseChronometerOptions = {}) {
       if (doomLaunchDelayTimerRef.current) {
         window.clearTimeout(doomLaunchDelayTimerRef.current);
       }
+      if (doomWelcomeTimerRef.current) {
+        window.clearTimeout(doomWelcomeTimerRef.current);
+      }
     };
   }, [triggerPulse]);
 
@@ -310,17 +338,33 @@ export function useChronometer(options: UseChronometerOptions = {}) {
         setIgnitionBlastKey((k) => k + 1);
         setPulseKey((k) => k + 1);
         setShineKey((k) => k + 1);
+        scheduleDoomWelcome(2100);
       }
 
       return next;
     });
-  }, []);
+  }, [scheduleDoomWelcome]);
+
+  const startAfterIntroMask = useCallback(() => {
+    hasIgnitedRef.current = true;
+    remainingRef.current = EIGHT_HOURS_MS;
+    setRemainingMs(EIGHT_HOURS_MS);
+    isRunningRef.current = true;
+    setIsRunning(true);
+    setPulseKey((k) => k + 1);
+    setShineKey((k) => k + 1);
+    scheduleDoomWelcome(250);
+  }, [scheduleDoomWelcome]);
 
   const resetTimer = useCallback(
     (targetMs = EIGHT_HOURS_MS, autoStart = false) => {
       if (doomLaunchDelayTimerRef.current) {
         window.clearTimeout(doomLaunchDelayTimerRef.current);
         doomLaunchDelayTimerRef.current = null;
+      }
+      if (doomWelcomeTimerRef.current) {
+        window.clearTimeout(doomWelcomeTimerRef.current);
+        doomWelcomeTimerRef.current = null;
       }
       const clamped = clampRemainingMs(targetMs);
       remainingRef.current = clamped;
@@ -330,6 +374,7 @@ export function useChronometer(options: UseChronometerOptions = {}) {
       hasIgnitedRef.current = clamped < EIGHT_HOURS_MS - 1500;
       setActiveBanner(null);
       setActiveHourlyDoom(null);
+      setActiveDoomWelcome(null);
       if (clamped === EIGHT_HOURS_MS) {
         pushLog('Chronometer Reset', 'Restored countdown duration to 08:00:00.000.');
       } else {
@@ -349,6 +394,10 @@ export function useChronometer(options: UseChronometerOptions = {}) {
         window.clearTimeout(doomLaunchDelayTimerRef.current);
         doomLaunchDelayTimerRef.current = null;
       }
+      if (doomWelcomeTimerRef.current) {
+        window.clearTimeout(doomWelcomeTimerRef.current);
+        doomWelcomeTimerRef.current = null;
+      }
       const targetMs = calculateRemainingMsFromRatio(ratio, EIGHT_HOURS_MS);
       if (!isScrubbingRef.current && remainingRef.current <= 0) {
         resumedFromZeroRef.current = true;
@@ -359,6 +408,7 @@ export function useChronometer(options: UseChronometerOptions = {}) {
       setRemainingMs(targetMs);
       setActiveBanner(null);
       setActiveHourlyDoom(null);
+      setActiveDoomWelcome(null);
 
       if (!isDragging) {
         const shouldResume = resumedFromZeroRef.current;
@@ -397,8 +447,11 @@ export function useChronometer(options: UseChronometerOptions = {}) {
     activeBanner,
     activeHourlyDoom,
     clearHourlyDoom,
+    activeDoomWelcome,
+    clearDoomWelcome,
     effectLogs,
     toggleRunning,
+    startAfterIntroMask,
     resetTimer,
     seekToProgress,
     triggerShine,

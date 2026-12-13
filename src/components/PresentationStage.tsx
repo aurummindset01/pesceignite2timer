@@ -5,7 +5,10 @@ import {
   IGNITE_EVENT_INFO,
   PES_NEXT_LOGO_SRC,
 } from '../data/igniteEvent';
-import type { HourlyDoomAnnouncement } from '../hooks/useChronometer';
+import type {
+  DoomWelcomeAnnouncement,
+  HourlyDoomAnnouncement,
+} from '../hooks/useChronometer';
 import type {
   AnalogClockAngles,
   BlastBannerCopy,
@@ -15,6 +18,7 @@ import type {
 import { ArcReactorClock } from './ArcReactorClock';
 import { DoomHourlyPatrol } from './DoomHourlyPatrol';
 import { DoomProgressBar } from './DoomProgressBar';
+import { DoomWelcomeIntro } from './DoomWelcomeIntro';
 import { FlipCountdown } from './FlipCountdown';
 import { IgnitionBlastEffect } from './IgnitionBlastEffect';
 import { NightSkyStage3D } from './NightSkyStage3D';
@@ -32,6 +36,8 @@ interface PresentationStageProps {
   activeBanner: PeriodicEffectEvent | null;
   activeHourlyDoom?: HourlyDoomAnnouncement | null;
   onCompleteHourlyDoom?: () => void;
+  activeDoomWelcome?: DoomWelcomeAnnouncement | null;
+  onCompleteDoomWelcome?: () => void;
   starDriftEnabled: boolean;
   onToggleRun?: () => void;
   onResetTime?: () => void;
@@ -50,12 +56,14 @@ export function PresentationStage({
   activeBanner,
   activeHourlyDoom = null,
   onCompleteHourlyDoom,
+  activeDoomWelcome = null,
+  onCompleteDoomWelcome,
   starDriftEnabled,
   onToggleRun,
   onResetTime,
   onSeekProgress,
 }: PresentationStageProps) {
-  const isPatrolling = Boolean(activeHourlyDoom);
+  const isPatrolling = Boolean(activeHourlyDoom || activeDoomWelcome);
   const [isShaking, setIsShaking] = useState(false);
 
   useEffect(() => {
@@ -216,6 +224,12 @@ export function PresentationStage({
         {/* BOTTOM BAND (Compact Organisers Strip proportioned cleanly for laptop screens with zero overflow) */}
         <PartnerLogoSlider activeIndex={activeLogoIndex} />
       </div>
+
+      {/* Initial Start Dr. Doom Enlargement & "Welcome to Doomsday!" Reveal */}
+      <DoomWelcomeIntro
+        event={activeDoomWelcome}
+        onComplete={() => onCompleteDoomWelcome?.()}
+      />
 
       {/* 30-Minute Dr. Doom Enlargement, Glowing Lights, 360° Arc Reactor Clock Revolution & Announcement Callout */}
       <DoomHourlyPatrol

@@ -21,6 +21,7 @@ export const COLLEGE_HEADER_SRC = '/assets/logos/college-header.png';
 export const PES_NEXT_LOGO_SRC = '/assets/logos/pesnext.png';
 export const DR_DOOM_SRC = '/assets/logos/dr-doom-cute.png';
 export const IGNITE_LOGO_SRC = '/assets/logos/ignite-2-logo.png';
+export const DOOM_MASK_BG_SRC = '/assets/aistudio/image_220209fa.png';
 
 export const IGNITE_EVENT_INFO = {
   name: 'IGNITE 2.0',

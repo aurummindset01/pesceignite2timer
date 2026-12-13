@@ -183,6 +183,118 @@ export function getBlastBannerText(
   };
 }
 
+export const DOOM_WELCOME_MESSAGE = 'Welcome to Doomsday!';
+export const DOOM_WELCOME_DURATION_MS = 6_400;
+
+export interface DoomWelcomeState {
+  phase: 'rising' | 'speaking' | 'returning' | 'complete';
+  phaseProgress: number;
+  scale: number;
+  bubbleOpacity: number;
+}
+
+export function computeDoomWelcomeState(
+  elapsedMs: number,
+  totalMs = DOOM_WELCOME_DURATION_MS,
+): DoomWelcomeState {
+  const safeElapsed = Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0);
+  if (safeElapsed >= totalMs) {
+    return {
+      phase: 'complete',
+      phaseProgress: 1,
+      scale: 1,
+      bubbleOpacity: 0,
+    };
+  }
+
+  const riseMs = Math.round(totalMs * 0.15); // ~960ms
+  const returnMs = Math.round(totalMs * 0.16); // ~1024ms
+  const speakMs = Math.max(500, totalMs - riseMs - returnMs); // ~4416ms
+  const peakScale = 3.15;
+
+  if (safeElapsed < riseMs) {
+    const t = safeElapsed / riseMs;
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    return {
+      phase: 'rising',
+      phaseProgress: eased,
+      scale: 1 + (peakScale - 1) * eased,
+      bubbleOpacity: Math.max(0, (t - 0.65) / 0.35),
+    };
+  }
+
+  if (safeElapsed < riseMs + speakMs) {
+    const speakElapsed = safeElapsed - riseMs;
+    const t = speakElapsed / speakMs;
+    const fadeIn = Math.min(1, speakElapsed / 220);
+    const fadeOut = speakElapsed > speakMs - 380 ? Math.max(0, (speakMs - speakElapsed) / 380) : 1;
+    return {
+      phase: 'speaking',
+      phaseProgress: t,
+      scale: peakScale,
+      bubbleOpacity: Math.min(fadeIn, fadeOut),
+    };
+  }
+
+  const retElapsed = safeElapsed - riseMs - speakMs;
+  const t = Math.min(1, retElapsed / returnMs);
+  const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  return {
+    phase: 'returning',
+    phaseProgress: eased,
+    scale: peakScale - (peakScale - 1) * eased,
+    bubbleOpacity: 0,
+  };
+}
+
+export const INTRO_MASK_CRACK_DURATION_MS = 10_000;
+
+export interface IntroCrackState {
+  progress: number;
+  countdownSeconds: number;
+  stage: 'cracking' | 'shattering' | 'complete';
+  activeCrackCount: number;
+}
+
+export function computeIntroCrackProgress(
+  elapsedMs: number,
+  totalCracks = 14,
+  durationMs = INTRO_MASK_CRACK_DURATION_MS,
+): IntroCrackState {
+  const safeElapsed = Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0);
+  const progress = durationMs > 0 ? Math.min(1, safeElapsed / durationMs) : 1;
+  if (progress >= 1) {
+    return {
+      progress: 1,
+      countdownSeconds: 0,
+      stage: 'complete',
+      activeCrackCount: totalCracks,
+    };
+  }
+  const remainingMs = Math.max(0, durationMs - safeElapsed);
+  const countdownSeconds = Math.max(1, Math.ceil(remainingMs / 1000));
+  const stage: IntroCrackState['stage'] = progress >= 0.86 ? 'shattering' : 'cracking';
+  const crackRatio = Math.min(1, progress / 0.84);
+  const activeCrackCount = Math.min(totalCracks, Math.max(1, Math.ceil(crackRatio * totalCracks)));
+  return {
+    progress,
+    countdownSeconds,
+    stage,
+    activeCrackCount,
+  };
+}
+
+export function shouldShowIntroMask(
+  remainingMs: number,
+  isRunning: boolean,
+  autostartParam: boolean,
+  totalDurationMs = EIGHT_HOURS_MS,
+): boolean {
+  if (autostartParam) return false;
+  if (isRunning) return false;
+  return remainingMs >= totalDurationMs - 1_500;
+}
+
 export function formatCountdown(
   remainingMs: number,
   totalDurationMs = EIGHT_HOURS_MS,
