@@ -40,22 +40,33 @@ export function EventPage() {
     }
 
     if (!state.started_at || lastRemoteStartRef.current === state.started_at) return;
-    const startedAtMs = new Date(state.started_at).getTime();
-    if (!Number.isFinite(startedAtMs)) return;
+    const buttonPressedAtMs = new Date(state.started_at).getTime();
+    if (!Number.isFinite(buttonPressedAtMs)) return;
 
     lastRemoteStartRef.current = state.started_at;
-    const elapsedMs = Math.max(0, Date.now() - startedAtMs);
     chronometer.resetTimer(EIGHT_HOURS_MS, false);
-    chronometer.seekToProgress(Math.min(1, elapsedMs / EIGHT_HOURS_MS), false);
-    chronometer.toggleRunning();
 
     if (fromRealtime) {
+      // The physical button starts ONLY the intro. The eight-hour chronometer
+      // remains stopped until the mask's full countdown/crack/shatter sequence ends.
       remoteIntroRef.current = true;
       setShowIntroMask(true);
-    } else {
-      remoteIntroRef.current = false;
-      setShowIntroMask(false);
+      return;
     }
+
+    // On a page reload, restore the main timer relative to the moment the
+    // ten-second intro would have completed.
+    remoteIntroRef.current = false;
+    const mainTimerStartedAtMs = buttonPressedAtMs + 10_000;
+    const elapsedMs = Math.max(0, Date.now() - mainTimerStartedAtMs);
+    if (Date.now() < mainTimerStartedAtMs) {
+      setShowIntroMask(true);
+      remoteIntroRef.current = true;
+      return;
+    }
+    chronometer.seekToProgress(Math.min(1, elapsedMs / EIGHT_HOURS_MS), false);
+    chronometer.toggleRunning();
+    setShowIntroMask(false);
   }, [chronometer.resetTimer, chronometer.seekToProgress, chronometer.toggleRunning]);
 
   useTimerRealtime((state) => applyRemoteState(state, true));
@@ -70,10 +81,9 @@ export function EventPage() {
 
   const handleMaskRevealComplete = useCallback(() => {
     setShowIntroMask(false);
-    if (remoteIntroRef.current) {
-      remoteIntroRef.current = false;
-      return;
-    }
+    remoteIntroRef.current = false;
+    // Both manual and ESP32 starts begin the main event timer only after
+    // the ten-second mask countdown and shattering animation have completed.
     chronometer.startAfterIntroMask();
   }, [chronometer.startAfterIntroMask]);
 
