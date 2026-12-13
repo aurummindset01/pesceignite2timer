@@ -1,0 +1,6 @@
+{
+  "name": "IGNITE 2.0 Chronos",
+  "description": "Futuristic 16:9 presentation 8-hour countdown timer and real-time Arc Reactor analog clock for IGNITE 2.0 at PESCE Mandya, with an interactive effects showcase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

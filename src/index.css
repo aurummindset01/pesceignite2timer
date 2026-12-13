@@ -1,0 +1,215 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-obsidian: #050609;
+  --color-obsidian-surface: #0D0F14;
+  --color-bronze: #A87C4F;
+  --color-bronze-light: #D4B28C;
+  --color-bronze-deep: #5C3D22;
+  --color-ivory: #F5F2ED;
+  --color-stone-muted: #A39E96;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    font-family: var(--font-sans);
+    background-color: #050609;
+    color: #F5F2ED;
+    overflow: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Specular metallic shine sweep across flip numerals */
+@keyframes specularSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  72% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.animate-specular-sweep {
+  animation: specularSweep 1.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Subtle gentle floating bob for cute Dr. Doom perched above the progress dot */
+@keyframes doomBob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-doom-bob {
+  animation: doomBob 2.4s ease-in-out infinite;
+}
+
+/* Concentric soft luminous pulse behind Arc Reactor on milestones */
+@keyframes milestoneWave {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+.animate-milestone-wave {
+  animation: milestoneWave 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Mechanical split-flap 3D digit flip animations */
+@keyframes flipTopFold {
+  0% {
+    transform: rotateX(0deg);
+    filter: brightness(1);
+  }
+  100% {
+    transform: rotateX(-90deg);
+    filter: brightness(0.45);
+  }
+}
+
+@keyframes flipBottomUnfold {
+  0% {
+    transform: rotateX(90deg);
+    filter: brightness(0.45);
+  }
+  100% {
+    transform: rotateX(0deg);
+    filter: brightness(1);
+  }
+}
+
+.animate-flip-top {
+  animation: flipTopFold 210ms cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+  transform-origin: 50% 100%;
+  backface-visibility: hidden;
+}
+
+.animate-flip-bottom {
+  animation: flipBottomUnfold 210ms cubic-bezier(0.16, 1, 0.3, 1) 190ms forwards;
+  transform-origin: 50% 0%;
+  transform: rotateX(90deg);
+  backface-visibility: hidden;
+}
+
+.animate-flip-top-fast {
+  animation: flipTopFold 75ms linear forwards;
+  transform-origin: 50% 100%;
+  backface-visibility: hidden;
+}
+
+.animate-flip-bottom-fast {
+  animation: flipBottomUnfold 75ms ease-out 65ms forwards;
+  transform-origin: 50% 0%;
+  transform: rotateX(90deg);
+  backface-visibility: hidden;
+}
+
+/* Partner logo slide in motion */
+@keyframes logoSlideIn {
+  0% {
+    transform: translateX(54px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-logo-slide-in {
+  animation: logoSlideIn 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Subtle breathing glow for amber (<=1h) and red (<=15m) reactor ring shifts */
+@keyframes reactorAlertPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.018);
+  }
+}
+
+.animate-reactor-alert-pulse {
+  animation: reactorAlertPulse 2.8s ease-in-out infinite;
+}
+
+/* Kinetic shockwave screen-shake when timer initially ignites */
+@keyframes ignitionShake {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  12% {
+    transform: translate3d(-7px, 5px, 0) scale(1.008);
+  }
+  26% {
+    transform: translate3d(7px, -5px, 0) scale(1.006);
+  }
+  42% {
+    transform: translate3d(-5px, -3px, 0) scale(1.004);
+  }
+  58% {
+    transform: translate3d(4px, 3px, 0) scale(1.002);
+  }
+  76% {
+    transform: translate3d(-2px, 1px, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-ignition-shake {
+  animation: ignitionShake 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-specular-sweep,
+  .animate-doom-bob,
+  .animate-milestone-wave,
+  .animate-flip-top,
+  .animate-flip-bottom,
+  .animate-flip-top-fast,
+  .animate-flip-bottom-fast,
+  .animate-logo-slide-in,
+  .animate-reactor-alert-pulse,
+  .animate-ignition-shake {
+    animation: none !important;
+  }
+}
