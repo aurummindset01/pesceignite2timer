@@ -13,6 +13,7 @@ import {
 
 interface DoomIntroMaskProps {
   onRevealComplete: () => void;
+  autoStart?: boolean;
 }
 
 interface Point2D {
@@ -257,7 +258,7 @@ function generateCrackVeins(
   return veins;
 }
 
-export function DoomIntroMask({ onRevealComplete }: DoomIntroMaskProps) {
+export function DoomIntroMask({ onRevealComplete, autoStart = false }: DoomIntroMaskProps) {
   const [phase, setPhase] = useState<'masked' | 'cracking' | 'shattering'>('masked');
   const [countdownNum, setCountdownNum] = useState<number>(10);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -266,6 +267,14 @@ export function DoomIntroMask({ onRevealComplete }: DoomIntroMaskProps) {
   onRevealCompleteRef.current = onRevealComplete;
 
   const isRevealing = phase !== 'masked';
+
+  // A remote ESP32 start automatically runs the same 10-second intro sequence.
+  useEffect(() => {
+    if (autoStart) {
+      setCountdownNum(10);
+      setPhase('cracking');
+    }
+  }, [autoStart]);
 
   // Preload Dr. Doom mask image cleanly so Canvas shard slicing is instantaneous
   useEffect(() => {
