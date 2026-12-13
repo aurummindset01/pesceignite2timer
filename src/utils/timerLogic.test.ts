@@ -5,6 +5,7 @@ import {
   DOOM_WELCOME_DURATION_MS,
   DOOM_WELCOME_MESSAGE,
   EIGHT_HOURS_MS,
+  FINAL_TENSION_WINDOW_MS,
   INTRO_MASK_CRACK_DURATION_MS,
   advanceLogoIndex,
   calculateRemainingMsFromRatio,
@@ -13,6 +14,7 @@ import {
   computeDoomOrbitAngle,
   computeDoomWelcomeState,
   computeIntroCrackProgress,
+  detectFinalTenSecondCue,
   detectHourlyCrossing,
   detectPeriodicEffect,
   formatCountdown,
@@ -25,6 +27,29 @@ import {
   shouldTriggerIgnitionBlast,
   type AgendaItem,
 } from './timerLogic';
+
+test('detectFinalTenSecondCue fires exclusively for final 10 seconds (10 down to 0) without double-firing', () => {
+  assert.equal(FINAL_TENSION_WINDOW_MS, 10_000);
+
+  // Silent outside final 10 seconds
+  assert.equal(detectFinalTenSecondCue(EIGHT_HOURS_MS, EIGHT_HOURS_MS - 33), null);
+  assert.equal(detectFinalTenSecondCue(15_050, 14_980), null);
+  assert.equal(detectFinalTenSecondCue(11_020, 10_980), null);
+
+  // Entering 10s boundary -> fires 10
+  assert.equal(detectFinalTenSecondCue(10_030, 9_980), 10);
+  // Continuing inside the same second -> null
+  assert.equal(detectFinalTenSecondCue(9_980, 9_940), null);
+
+  // Crossing 9s, 5s, 1s boundaries
+  assert.equal(detectFinalTenSecondCue(9_020, 8_990), 9);
+  assert.equal(detectFinalTenSecondCue(5_015, 4_985), 5);
+  assert.equal(detectFinalTenSecondCue(1_020, 990), 1);
+
+  // Reaching 00:00:00.000 -> fires 0 completion cue
+  assert.equal(detectFinalTenSecondCue(30, 0), 0);
+  assert.equal(detectFinalTenSecondCue(0, 0), null);
+});
 
 test('computeDoomWelcomeState enlarges Dr. Doom to announce Welcome to Doomsday and returns cleanly', () => {
   assert.equal(DOOM_WELCOME_MESSAGE, 'Welcome to Doomsday!');
@@ -77,13 +102,13 @@ test('computeIntroCrackProgress tracks 10-second cracking and shattering phases 
   assert.equal(shouldShowIntroMask(4 * 3_600_000, false, false), false);
 });
 
-test('computeDoomOrbitAngle sweeps exactly 5 full 360-degree revolutions smoothly', () => {
-  assert.equal(DOOM_ORBIT_REVOLUTIONS, 5);
+test('computeDoomOrbitAngle sweeps exactly 3 full 360-degree revolutions smoothly', () => {
+  assert.equal(DOOM_ORBIT_REVOLUTIONS, 3);
   assert.equal(computeDoomOrbitAngle(0), 0);
-  assert.ok(Math.abs(computeDoomOrbitAngle(0.5) - Math.PI * 5) < 1e-9);
-  assert.ok(Math.abs(computeDoomOrbitAngle(1) - Math.PI * 10) < 1e-9);
+  assert.ok(Math.abs(computeDoomOrbitAngle(0.5) - Math.PI * 3) < 1e-9);
+  assert.ok(Math.abs(computeDoomOrbitAngle(1) - Math.PI * 6) < 1e-9);
   assert.equal(computeDoomOrbitAngle(-0.2), 0);
-  assert.ok(Math.abs(computeDoomOrbitAngle(1.5) - Math.PI * 10) < 1e-9);
+  assert.ok(Math.abs(computeDoomOrbitAngle(1.5) - Math.PI * 6) < 1e-9);
 });
 
 test('formatCountdown renders 8:00:00.000 cleanly at full duration', () => {

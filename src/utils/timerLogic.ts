@@ -1,13 +1,13 @@
 export const EIGHT_HOURS_MS = 8 * 60 * 60 * 1000; // 28,800,000 ms
 export const HALF_HOUR_MS = 30 * 60 * 1000; // 1,800,000 ms
-export const DOOM_ORBIT_REVOLUTIONS = 5;
+export const DOOM_ORBIT_REVOLUTIONS = 3;
 
 export function computeDoomOrbitAngle(
   progress: number,
   revolutions = DOOM_ORBIT_REVOLUTIONS,
 ): number {
   const t = Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0));
-  // Blend linear orbital velocity with subtle ease-in/out for smooth entry and exit across 5 laps
+  // Blend linear orbital velocity with subtle ease-in/out for smooth entry and exit across 3 laps
   const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   const smoothT = t * 0.72 + eased * 0.28;
   return smoothT * Math.PI * 2 * revolutions;
@@ -248,6 +248,24 @@ export function computeDoomWelcomeState(
 }
 
 export const INTRO_MASK_CRACK_DURATION_MS = 10_000;
+export const FINAL_TENSION_WINDOW_MS = 10_000;
+
+/**
+ * Detects exact whole-second audio cue triggers exclusively within the final 10 seconds
+ * (returns 10, 9, 8, ..., 1 on downward boundary crossings, and 0 on completion; null otherwise).
+ */
+export function detectFinalTenSecondCue(prevMs: number, nextMs: number): number | null {
+  if (nextMs >= prevMs) return null;
+  if (prevMs > 0 && nextMs <= 0) return 0;
+  if (nextMs > FINAL_TENSION_WINDOW_MS || nextMs <= 0) return null;
+
+  const prevSec = Math.ceil(prevMs / 1000);
+  const nextSec = Math.ceil(nextMs / 1000);
+  if (nextSec < prevSec && nextSec >= 1 && nextSec <= 10) {
+    return nextSec;
+  }
+  return null;
+}
 
 export interface IntroCrackState {
   progress: number;

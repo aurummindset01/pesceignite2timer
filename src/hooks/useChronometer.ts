@@ -7,6 +7,7 @@ import {
   calculateRemainingMsFromRatio,
   clampRemainingMs,
   computeClockHands,
+  detectFinalTenSecondCue,
   detectHourlyCrossing,
   detectPeriodicEffect,
   formatCountdown,
@@ -19,6 +20,7 @@ import {
   type HourlyDoomCrossing,
   type PeriodicEffectEvent,
 } from '../utils/timerLogic';
+import { playFinalTenSecondTension } from '../utils/soundEffects';
 
 export interface HourlyDoomAnnouncement extends HourlyDoomCrossing {
   id: number;
@@ -101,6 +103,7 @@ export function useChronometer(options: UseChronometerOptions = {}) {
   const [activeBanner, setActiveBanner] = useState<PeriodicEffectEvent | null>(null);
   const [activeHourlyDoom, setActiveHourlyDoom] = useState<HourlyDoomAnnouncement | null>(null);
   const [activeDoomWelcome, setActiveDoomWelcome] = useState<DoomWelcomeAnnouncement | null>(null);
+  const [lastSoundCue, setLastSoundCue] = useState<string | null>(null);
   const [effectLogs, setEffectLogs] = useState<EffectLogEntry[]>([
     {
       id: 1,
@@ -269,6 +272,13 @@ export function useChronometer(options: UseChronometerOptions = {}) {
           if (periodic) {
             triggerPulse(periodic);
           }
+
+          // Tension-building sound effect ONLY during the final 10 seconds (10..1..0)
+          const finalTenCue = detectFinalTenSecondCue(prev, next);
+          if (finalTenCue !== null) {
+            playFinalTenSecondTension(finalTenCue);
+            setLastSoundCue(`final-${finalTenCue}`);
+          }
         }
 
         if (next === 0) {
@@ -375,6 +385,7 @@ export function useChronometer(options: UseChronometerOptions = {}) {
       setActiveBanner(null);
       setActiveHourlyDoom(null);
       setActiveDoomWelcome(null);
+      setLastSoundCue(null);
       if (clamped === EIGHT_HOURS_MS) {
         pushLog('Chronometer Reset', 'Restored countdown duration to 08:00:00.000.');
       } else {
@@ -449,6 +460,7 @@ export function useChronometer(options: UseChronometerOptions = {}) {
     clearHourlyDoom,
     activeDoomWelcome,
     clearDoomWelcome,
+    lastSoundCue,
     effectLogs,
     toggleRunning,
     startAfterIntroMask,

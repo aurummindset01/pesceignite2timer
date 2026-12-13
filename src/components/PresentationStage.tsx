@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import {
   COLLEGE_HEADER_SRC,
   IGNITE_EVENT_INFO,
@@ -38,8 +38,8 @@ interface PresentationStageProps {
   onCompleteHourlyDoom?: () => void;
   activeDoomWelcome?: DoomWelcomeAnnouncement | null;
   onCompleteDoomWelcome?: () => void;
+  lastSoundCue?: string | null;
   starDriftEnabled: boolean;
-  onToggleRun?: () => void;
   onResetTime?: () => void;
   onSeekProgress?: (ratio: number, isDragging: boolean) => void;
 }
@@ -58,8 +58,8 @@ export function PresentationStage({
   onCompleteHourlyDoom,
   activeDoomWelcome = null,
   onCompleteDoomWelcome,
+  lastSoundCue = null,
   starDriftEnabled,
-  onToggleRun,
   onResetTime,
   onSeekProgress,
 }: PresentationStageProps) {
@@ -79,6 +79,7 @@ export function PresentationStage({
       data-testid="presentation-stage"
       data-running={isRunning ? 'true' : 'false'}
       data-reactor-phase={countdown.reactorPhase}
+      data-last-sound-cue={lastSoundCue ?? ''}
       className="relative w-full h-full overflow-hidden flex flex-col"
     >
       {/* Full-Screen Seamless Three.js Starry Night Sky & Periodic Falling Asteroids */}
@@ -121,41 +122,17 @@ export function PresentationStage({
             />
           </div>
 
-          {(onToggleRun || onResetTime) && (
-            <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1.5 shrink-0">
-              {onToggleRun && (
-                <button
-                  type="button"
-                  onClick={onToggleRun}
-                  aria-label={isRunning ? 'Pause 8-hour timer' : 'Start 8-hour timer'}
-                  title={isRunning ? 'Pause countdown' : 'Start countdown'}
-                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-[11px] sm:text-xs font-medium tracking-[0.06em] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4B28C] ${
-                    isRunning
-                      ? 'border-white/15 bg-[#0A0C12]/80 text-[#D8D3CA] hover:border-[#C69C6D]/70 hover:text-white'
-                      : 'border-[#C69C6D]/70 bg-[#C69C6D]/20 text-[#FFF5E6] hover:bg-[#C69C6D]/30 hover:border-[#E5C69F]'
-                  }`}
-                >
-                  {isRunning ? (
-                    <Pause className="h-3.5 w-3.5 text-[#D4B28C]" />
-                  ) : (
-                    <Play className="h-3.5 w-3.5 fill-current text-[#E5C69F]" />
-                  )}
-                  <span>{isRunning ? 'Pause' : 'Start'}</span>
-                </button>
-              )}
-
-              {onResetTime && (
-                <button
-                  type="button"
-                  onClick={onResetTime}
-                  aria-label="Reset 8-hour timer"
-                  title="Reset timer to 08:00:00"
-                  className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#0A0C12]/80 px-2.5 py-1.5 text-[11px] sm:text-xs font-medium tracking-[0.06em] text-[#D8D3CA] hover:border-[#C69C6D]/70 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4B28C]"
-                >
-                  <RotateCcw className="h-3.5 w-3.5 text-[#D4B28C]" />
-                  <span>Reset</span>
-                </button>
-              )}
+          {onResetTime && (
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center shrink-0">
+              <button
+                type="button"
+                onClick={onResetTime}
+                aria-label="Reset 8-hour timer"
+                title="Reset timer to 08:00:00"
+                className="inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-md border border-white/15 bg-[#0A0C12]/80 text-[#D4B28C] hover:border-[#C69C6D]/75 hover:bg-[#141722]/90 hover:text-white transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4B28C]"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
           )}
         </header>

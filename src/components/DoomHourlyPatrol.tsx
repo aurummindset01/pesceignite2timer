@@ -19,7 +19,7 @@ function easeInOutCubic(t: number): number {
 }
 
 const LAUNCH_MS = 1150;
-const ORBIT_MS = 7500; // 5 full revolutions (~1.5s per lap) around the Arc Reactor
+const ORBIT_MS = 4800; // 3 full revolutions (~1.6s per lap) around the Arc Reactor
 const RETURN_MS = 1150;
 const SPEAK_MS = 5200;
 const TOTAL_MS = LAUNCH_MS + ORBIT_MS + RETURN_MS + SPEAK_MS;
