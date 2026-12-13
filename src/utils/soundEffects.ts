@@ -1,15 +1,16 @@
-// Loud, studio-grade Web Audio API sound effects synthesizer for IGNITE 2.0:
-// 1) Starting 10-second breaking mask: deep rising anticipation + loud BOOM & glass/stone crack synced to EVERY blast
-// 2) Ending final 10 seconds: loud realistic intensifying ticking clock (TICK-tock) signaling time is about to complete + final completion chime/boom
+// High-impact Web Audio API sound effects synthesizer for IGNITE 2.0:
+// 1) Starting 10-second countdown: loud blast-synced explosion booms + glass/stone shatter cracks & tension swell
+// 2) Ending final 10 seconds: loud, crisp clockwork ticking countdown accelerating into completion alarm
 
 interface ActiveRiserSession {
   stop: () => void;
 }
 
 let sharedAudioCtx: AudioContext | null = null;
-let masterBoostGain: GainNode | null = null;
+let masterGainNode: GainNode | null = null;
 let masterCompressor: DynamicsCompressorNode | null = null;
 let noiseBufferCache: AudioBuffer | null = null;
+let whiteNoiseBufferCache: AudioBuffer | null = null;
 let activeIntroSession: ActiveRiserSession | null = null;
 
 function getAudioContext(): AudioContext | null {
@@ -22,18 +23,18 @@ function getAudioContext(): AudioContext | null {
   try {
     if (!sharedAudioCtx) {
       sharedAudioCtx = new AudioCtx();
-      // Louder stage-ready output stage with clean dynamics limiting (no harsh digital clipping)
-      masterBoostGain = sharedAudioCtx.createGain();
-      masterBoostGain.gain.value = 1.75;
+      // Boosted auditorium-ready master bus feeding a punchy brickwall compressor
+      masterGainNode = sharedAudioCtx.createGain();
+      masterGainNode.gain.value = 1.65;
 
       masterCompressor = sharedAudioCtx.createDynamicsCompressor();
-      masterCompressor.threshold.value = -5;
+      masterCompressor.threshold.value = -7;
       masterCompressor.knee.value = 10;
       masterCompressor.ratio.value = 10;
       masterCompressor.attack.value = 0.002;
       masterCompressor.release.value = 0.14;
 
-      masterBoostGain.connect(masterCompressor);
+      masterGainNode.connect(masterCompressor);
       masterCompressor.connect(sharedAudioCtx.destination);
     }
     if (sharedAudioCtx.state === 'suspended') {
@@ -46,7 +47,7 @@ function getAudioContext(): AudioContext | null {
 }
 
 function getMasterOutput(ctx: AudioContext): AudioNode {
-  return masterBoostGain ?? masterCompressor ?? ctx.destination;
+  return masterGainNode ?? masterCompressor ?? ctx.destination;
 }
 
 function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -59,10 +60,24 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
   let lastOut = 0;
   for (let i = 0; i < length; i++) {
     const white = Math.random() * 2 - 1;
-    lastOut = (lastOut + 0.06 * white) / 1.06;
-    data[i] = Math.max(-1, Math.min(1, lastOut * 2.1 + white * 0.4));
+    lastOut = (lastOut + 0.07 * white) / 1.07;
+    data[i] = Math.max(-1, Math.min(1, lastOut * 2.6 + white * 0.32));
   }
   noiseBufferCache = buffer;
+  return buffer;
+}
+
+function getWhiteNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (whiteNoiseBufferCache && whiteNoiseBufferCache.sampleRate === ctx.sampleRate) {
+    return whiteNoiseBufferCache;
+  }
+  const length = ctx.sampleRate;
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  whiteNoiseBufferCache = buffer;
   return buffer;
 }
 
@@ -81,7 +96,7 @@ export function stopIntroCountdownAudio(): void {
 }
 
 /**
- * Starts the loud 10-second cinematic "something big is coming" sub-bass & atmospheric riser.
+ * Starts the continuous 10-second atmospheric sub-bass & tension riser underneath the cracking bombs.
  */
 export function startIntroCountdownRiser(durationSec = 10): void {
   stopIntroCountdownAudio();
@@ -92,21 +107,20 @@ export function startIntroCountdownRiser(durationSec = 10): void {
   const now = ctx.currentTime;
   const end = now + Math.max(2, durationSec);
 
-  const riserGain = ctx.createGain();
-  riserGain.gain.setValueAtTime(0.0001, now);
-  riserGain.gain.exponentialRampToValueAtTime(0.22, now + 0.9);
-  riserGain.gain.exponentialRampToValueAtTime(0.48, end - 0.1);
-  riserGain.gain.linearRampToValueAtTime(0.0001, end + 0.15);
-  riserGain.connect(out);
+  const busGain = ctx.createGain();
+  busGain.gain.setValueAtTime(0.0001, now);
+  busGain.gain.exponentialRampToValueAtTime(0.18, now + 0.8);
+  busGain.gain.exponentialRampToValueAtTime(0.42, end - 0.12);
+  busGain.gain.linearRampToValueAtTime(0.0001, end + 0.12);
+  busGain.connect(out);
 
-  // Layer 1: Deep detuned cinematic saw + sub-octave triangle riser sweeping upward
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.Q.setValueAtTime(3.4, now);
+  filter.Q.setValueAtTime(3.6, now);
   filter.frequency.setValueAtTime(110, now);
   filter.frequency.exponentialRampToValueAtTime(420, now + durationSec * 0.55);
-  filter.frequency.exponentialRampToValueAtTime(1950, end);
-  filter.connect(riserGain);
+  filter.frequency.exponentialRampToValueAtTime(2100, end);
+  filter.connect(busGain);
 
   const subOsc = ctx.createOscillator();
   subOsc.type = 'triangle';
@@ -121,32 +135,31 @@ export function startIntroCountdownRiser(durationSec = 10): void {
   brassOsc1.frequency.setValueAtTime(73.42, now);
   brassOsc1.frequency.exponentialRampToValueAtTime(146.83, end);
   const brassGain1 = ctx.createGain();
-  brassGain1.gain.value = 0.42;
+  brassGain1.gain.value = 0.38;
   brassOsc1.connect(brassGain1).connect(filter);
 
   const brassOsc2 = ctx.createOscillator();
   brassOsc2.type = 'sawtooth';
   brassOsc2.frequency.setValueAtTime(74.2, now);
-  brassOsc2.frequency.exponentialRampToValueAtTime(148.5, end);
+  brassOsc2.frequency.exponentialRampToValueAtTime(148.4, end);
   const brassGain2 = ctx.createGain();
-  brassGain2.gain.value = 0.36;
+  brassGain2.gain.value = 0.34;
   brassOsc2.connect(brassGain2).connect(filter);
 
-  // Layer 2: Rising atmospheric wind/whoosh swell building toward the final shatter blast
   const noiseSrc = ctx.createBufferSource();
   noiseSrc.buffer = getNoiseBuffer(ctx);
   noiseSrc.loop = true;
 
   const noiseFilter = ctx.createBiquadFilter();
   noiseFilter.type = 'bandpass';
-  noiseFilter.Q.setValueAtTime(1.9, now);
-  noiseFilter.frequency.setValueAtTime(200, now);
+  noiseFilter.Q.setValueAtTime(1.8, now);
+  noiseFilter.frequency.setValueAtTime(220, now);
   noiseFilter.frequency.exponentialRampToValueAtTime(2800, end);
 
   const noiseGain = ctx.createGain();
   noiseGain.gain.setValueAtTime(0.0001, now);
-  noiseGain.gain.exponentialRampToValueAtTime(0.08, now + durationSec * 0.4);
-  noiseGain.gain.exponentialRampToValueAtTime(0.42, end - 0.08);
+  noiseGain.gain.exponentialRampToValueAtTime(0.08, now + durationSec * 0.45);
+  noiseGain.gain.exponentialRampToValueAtTime(0.36, end - 0.08);
   noiseGain.gain.linearRampToValueAtTime(0.0001, end + 0.1);
 
   noiseSrc.connect(noiseFilter).connect(noiseGain).connect(out);
@@ -156,10 +169,10 @@ export function startIntroCountdownRiser(durationSec = 10): void {
   brassOsc2.start(now);
   noiseSrc.start(now);
 
-  subOsc.stop(end + 0.2);
-  brassOsc1.stop(end + 0.2);
-  brassOsc2.stop(end + 0.2);
-  noiseSrc.stop(end + 0.2);
+  subOsc.stop(end + 0.18);
+  brassOsc1.stop(end + 0.18);
+  brassOsc2.stop(end + 0.18);
+  noiseSrc.stop(end + 0.18);
 
   let stopped = false;
   activeIntroSession = {
@@ -168,14 +181,14 @@ export function startIntroCountdownRiser(durationSec = 10): void {
       stopped = true;
       const t = ctx.currentTime;
       try {
-        riserGain.gain.cancelScheduledValues(t);
-        riserGain.gain.setTargetAtTime(0.0001, t, 0.03);
+        busGain.gain.cancelScheduledValues(t);
+        busGain.gain.setTargetAtTime(0.0001, t, 0.025);
         noiseGain.gain.cancelScheduledValues(t);
-        noiseGain.gain.setTargetAtTime(0.0001, t, 0.03);
-        subOsc.stop(t + 0.12);
-        brassOsc1.stop(t + 0.12);
-        brassOsc2.stop(t + 0.12);
-        noiseSrc.stop(t + 0.12);
+        noiseGain.gain.setTargetAtTime(0.0001, t, 0.025);
+        subOsc.stop(t + 0.1);
+        brassOsc1.stop(t + 0.1);
+        brassOsc2.stop(t + 0.1);
+        noiseSrc.stop(t + 0.1);
       } catch {
         // Already stopped
       }
@@ -184,102 +197,156 @@ export function startIntroCountdownRiser(durationSec = 10): void {
 }
 
 /**
- * Loud, punchy BOOM + realistic glass/stone cracking sound synchronized to the exact moment EACH bomb blasts.
+ * Loud, visceral blast-synced explosion BOOM + glass/stone fracture crackle.
+ * Triggered at the exact millisecond each visual cracking bomb detonates on the mask.
  */
-export function playCrackBombBlast(power = 1.0, isFinal = false): void {
+export function playCrackBombBlast(power = 1, isFinal = false): void {
   const ctx = getAudioContext();
   if (!ctx) return;
 
   const out = getMasterOutput(ctx);
   const now = ctx.currentTime;
-  const p = Math.min(2.0, Math.max(0.7, power));
+  const p = Math.min(2.0, Math.max(0.65, power));
 
-  if (isFinal) {
-    stopIntroCountdownAudio();
-  }
+  // 1. Immediate chest-thumping sub-bass detonation boom
+  const subOsc = ctx.createOscillator();
+  subOsc.type = 'sine';
+  subOsc.frequency.setValueAtTime(isFinal ? 155 : 128 + p * 22, now);
+  subOsc.frequency.exponentialRampToValueAtTime(isFinal ? 22 : 28, now + (isFinal ? 1.55 : 0.62));
 
-  // 1. Loud punchy explosive sub-bass BOOM right at the blast impact
-  const boomOsc = ctx.createOscillator();
-  boomOsc.type = 'sine';
-  boomOsc.frequency.setValueAtTime(isFinal ? 155 : 125 + p * 18, now);
-  boomOsc.frequency.exponentialRampToValueAtTime(isFinal ? 22 : 28, now + (isFinal ? 1.55 : 0.48));
+  const subGain = ctx.createGain();
+  subGain.gain.setValueAtTime(0.0001, now);
+  subGain.gain.linearRampToValueAtTime(isFinal ? 0.92 : Math.min(0.76, 0.48 * p), now + 0.006);
+  subGain.gain.exponentialRampToValueAtTime(0.0001, now + (isFinal ? 1.85 : 0.72));
 
-  const boomGain = ctx.createGain();
-  boomGain.gain.setValueAtTime(0.0001, now);
-  boomGain.gain.linearRampToValueAtTime(isFinal ? 0.85 : Math.min(0.68, 0.42 * p), now + 0.01);
-  boomGain.gain.exponentialRampToValueAtTime(0.0001, now + (isFinal ? 1.95 : 0.62));
+  subOsc.connect(subGain).connect(out);
+  subOsc.start(now);
+  subOsc.stop(now + (isFinal ? 1.95 : 0.78));
 
-  boomOsc.connect(boomGain).connect(out);
-  boomOsc.start(now);
-  boomOsc.stop(now + (isFinal ? 2.0 : 0.68));
+  // 2. Mid-bass punch transient for crisp auditorium boom clarity
+  const punchOsc = ctx.createOscillator();
+  punchOsc.type = 'triangle';
+  punchOsc.frequency.setValueAtTime(isFinal ? 210 : 175, now);
+  punchOsc.frequency.exponentialRampToValueAtTime(42, now + (isFinal ? 0.48 : 0.22));
 
-  // 2. Mid-punch explosive blast body (low-pass filtered noise blast wave)
-  const blastNoise = ctx.createBufferSource();
-  blastNoise.buffer = getNoiseBuffer(ctx);
-  const blastFilter = ctx.createBiquadFilter();
-  blastFilter.type = 'lowpass';
-  blastFilter.frequency.setValueAtTime(isFinal ? 3600 : 1800, now);
-  blastFilter.frequency.exponentialRampToValueAtTime(140, now + (isFinal ? 1.35 : 0.42));
+  const punchGain = ctx.createGain();
+  punchGain.gain.setValueAtTime(0.0001, now);
+  punchGain.gain.linearRampToValueAtTime(isFinal ? 0.58 : Math.min(0.44, 0.3 * p), now + 0.004);
+  punchGain.gain.exponentialRampToValueAtTime(0.0001, now + (isFinal ? 0.56 : 0.26));
 
-  const blastGain = ctx.createGain();
-  blastGain.gain.setValueAtTime(0.0001, now);
-  blastGain.gain.linearRampToValueAtTime(isFinal ? 0.72 : Math.min(0.5, 0.34 * p), now + 0.008);
-  blastGain.gain.exponentialRampToValueAtTime(0.0001, now + (isFinal ? 1.5 : 0.48));
+  punchOsc.connect(punchGain).connect(out);
+  punchOsc.start(now);
+  punchOsc.stop(now + (isFinal ? 0.6 : 0.3));
 
-  blastNoise.connect(blastFilter).connect(blastGain).connect(out);
-  blastNoise.start(now);
-  blastNoise.stop(now + (isFinal ? 1.55 : 0.52));
+  // 3. Explosive pressure wave & detonation roar (filtered broadband blast)
+  const roarSrc = ctx.createBufferSource();
+  roarSrc.buffer = getNoiseBuffer(ctx);
+  const roarFilter = ctx.createBiquadFilter();
+  roarFilter.type = 'lowpass';
+  roarFilter.Q.value = 1.4;
+  roarFilter.frequency.setValueAtTime(isFinal ? 4600 : 3200, now);
+  roarFilter.frequency.exponentialRampToValueAtTime(140, now + (isFinal ? 1.45 : 0.55));
 
-  // 3. Realistic brittle glass/obsidian cracking & shattering splinter transients
-  const crackCount = isFinal ? 6 : 3;
-  for (let i = 0; i < crackCount; i++) {
-    const offset = i * (isFinal ? 0.055 : 0.032) + Math.random() * 0.018;
-    const t = now + offset;
-    const crackSrc = ctx.createBufferSource();
-    crackSrc.buffer = getNoiseBuffer(ctx);
+  const roarGain = ctx.createGain();
+  roarGain.gain.setValueAtTime(0.0001, now);
+  roarGain.gain.linearRampToValueAtTime(isFinal ? 0.72 : Math.min(0.55, 0.36 * p), now + 0.005);
+  roarGain.gain.exponentialRampToValueAtTime(0.0001, now + (isFinal ? 1.55 : 0.62));
+
+  roarSrc.connect(roarFilter).connect(roarGain).connect(out);
+  roarSrc.start(now);
+  roarSrc.stop(now + (isFinal ? 1.62 : 0.68));
+
+  // 4. Realistic sharp glass/stone cracking snap & splintering debris shards
+  const shardBursts = isFinal ? 7 : 3;
+  for (let i = 0; i < shardBursts; i++) {
+    const t = now + i * (isFinal ? 0.042 : 0.028) + Math.random() * 0.015;
+    const snapSrc = ctx.createBufferSource();
+    snapSrc.buffer = getWhiteNoiseBuffer(ctx);
 
     const hp = ctx.createBiquadFilter();
     hp.type = 'bandpass';
-    hp.Q.value = 3.2;
-    hp.frequency.setValueAtTime(2400 + Math.random() * 2800, t);
+    hp.Q.value = 2.4 + Math.random() * 2.5;
+    hp.frequency.setValueAtTime(2400 + Math.random() * 3800, t);
 
-    const cGain = ctx.createGain();
-    cGain.gain.setValueAtTime(0.0001, t);
-    cGain.gain.linearRampToValueAtTime(isFinal ? 0.46 : 0.28, t + 0.003);
-    cGain.gain.exponentialRampToValueAtTime(0.0001, t + (isFinal ? 0.18 : 0.09));
+    const snapGain = ctx.createGain();
+    const peak = (isFinal ? 0.34 : 0.2) * (1 - i / (shardBursts + 2));
+    snapGain.gain.setValueAtTime(0.0001, t);
+    snapGain.gain.linearRampToValueAtTime(peak, t + 0.002);
+    snapGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.055 + Math.random() * 0.045);
 
-    crackSrc.connect(hp).connect(cGain).connect(out);
-    crackSrc.start(t);
-    crackSrc.stop(t + 0.22);
-  }
-
-  // 4. On final shatter blast: huge theatrical brassy reveal chord swelling behind the shattering shards
-  if (isFinal) {
-    const chordFilter = ctx.createBiquadFilter();
-    chordFilter.type = 'lowpass';
-    chordFilter.frequency.setValueAtTime(1800, now);
-    chordFilter.frequency.exponentialRampToValueAtTime(300, now + 2.3);
-
-    const chordGain = ctx.createGain();
-    chordGain.gain.setValueAtTime(0.0001, now);
-    chordGain.gain.linearRampToValueAtTime(0.32, now + 0.04);
-    chordGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.5);
-    chordFilter.connect(chordGain).connect(out);
-
-    for (const freq of [73.42, 110.0, 146.83, 220.0]) {
-      const osc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq, now);
-      osc.connect(chordFilter);
-      osc.start(now);
-      osc.stop(now + 2.55);
-    }
+    snapSrc.connect(hp).connect(snapGain).connect(out);
+    snapSrc.start(t);
+    snapSrc.stop(t + 0.12);
   }
 }
 
 /**
- * Loud, crisp, escalating mechanical ticking sound ("TICK-tock") played ONLY during the final 10 seconds
- * to build unmistakable urgency that time is about to complete, resolving in a loud completion chime at 0.
+ * Crisp metallic countdown pulse for reduced-motion fallback (on full animation, booms sync directly to blasts).
+ */
+export function playIntroCountdownTick(secondsLeft: number): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const out = getMasterOutput(ctx);
+  const now = ctx.currentTime;
+  const clamped = Math.min(10, Math.max(1, secondsLeft));
+  const progress = (11 - clamped) / 10;
+
+  const pingOsc = ctx.createOscillator();
+  pingOsc.type = 'triangle';
+  const baseFreq = 260 * Math.pow(2, progress * 0.75);
+  pingOsc.frequency.setValueAtTime(baseFreq, now);
+  pingOsc.frequency.exponentialRampToValueAtTime(baseFreq * 0.94, now + 0.16);
+
+  const pingGain = ctx.createGain();
+  pingGain.gain.setValueAtTime(0.0001, now);
+  pingGain.gain.linearRampToValueAtTime(0.14 + progress * 0.12, now + 0.006);
+  pingGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+
+  pingOsc.connect(pingGain).connect(out);
+  pingOsc.start(now);
+  pingOsc.stop(now + 0.24);
+}
+
+/**
+ * Massive theatrical shatter reveal boom + brassy chord drop triggered right when the mask shatters open.
+ */
+export function playIntroRevealImpact(): void {
+  stopIntroCountdownAudio();
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const out = getMasterOutput(ctx);
+  const now = ctx.currentTime;
+
+  // Massive blast boom at the shatter moment
+  playCrackBombBlast(1.9, true);
+
+  // Epic brassy power-fifth chord swell (D2 + A2 + D3)
+  const chordFilter = ctx.createBiquadFilter();
+  chordFilter.type = 'lowpass';
+  chordFilter.frequency.setValueAtTime(1850, now);
+  chordFilter.frequency.exponentialRampToValueAtTime(320, now + 2.2);
+
+  const chordGain = ctx.createGain();
+  chordGain.gain.setValueAtTime(0.0001, now);
+  chordGain.gain.linearRampToValueAtTime(0.28, now + 0.04);
+  chordGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+  chordFilter.connect(chordGain).connect(out);
+
+  for (const freq of [73.42, 110.0, 146.83]) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.connect(chordFilter);
+    osc.start(now);
+    osc.stop(now + 2.45);
+  }
+}
+
+/**
+ * Loud, sharp clockwork TICKING sound played ONLY during the final 10 seconds (10 -> 1 -> 0)
+ * so the room clearly hears time ticking down to completion.
  */
 export function playFinalTenSecondTension(secondsLeft: number): void {
   const ctx = getAudioContext();
@@ -288,35 +355,38 @@ export function playFinalTenSecondTension(secondsLeft: number): void {
   const out = getMasterOutput(ctx);
   const now = ctx.currentTime;
 
-  // Completion (00:00:00.000): loud resonant completion chime & deep bass boom
+  // Completion (00:00:00.000): loud decisive completion bell/alarm + final impact boom
   if (secondsLeft <= 0) {
     const subOsc = ctx.createOscillator();
     subOsc.type = 'sine';
-    subOsc.frequency.setValueAtTime(110, now);
+    subOsc.frequency.setValueAtTime(118, now);
     subOsc.frequency.exponentialRampToValueAtTime(26, now + 1.6);
 
     const subGain = ctx.createGain();
     subGain.gain.setValueAtTime(0.0001, now);
-    subGain.gain.linearRampToValueAtTime(0.75, now + 0.015);
-    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.1);
+    subGain.gain.linearRampToValueAtTime(0.75, now + 0.012);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.0);
 
     subOsc.connect(subGain).connect(out);
     subOsc.start(now);
-    subOsc.stop(now + 2.2);
+    subOsc.stop(now + 2.1);
 
-    const chimeFreqs = [587.33, 880.0, 1174.66, 1760.0];
-    for (let i = 0; i < chimeFreqs.length; i++) {
+    // Clear triple-bell completion chime + resonant gong
+    const bellFreqs = [587.33, 880.0, 1174.66, 1760.0];
+    for (let i = 0; i < bellFreqs.length; i++) {
       const osc = ctx.createOscillator();
       osc.type = i === 0 ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(chimeFreqs[i], now);
+      osc.frequency.setValueAtTime(bellFreqs[i], now);
+
       const gain = ctx.createGain();
-      const peak = 0.34 / (i * 0.7 + 1);
+      const peak = 0.28 / (i * 0.65 + 1);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(peak, now + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.4 - i * 0.25);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.6 - i * 0.25);
+
       osc.connect(gain).connect(out);
       osc.start(now);
-      osc.stop(now + 2.5);
+      osc.stop(now + 2.7);
     }
     return;
   }
@@ -324,66 +394,93 @@ export function playFinalTenSecondTension(secondsLeft: number): void {
   const clamped = Math.min(10, Math.max(1, secondsLeft));
   const urgency = (11 - clamped) / 10; // 0.1 at 10s -> 1.0 at 1s
 
-  /**
-   * Realistic loud mechanical clock tick/tock: crisp sharp click + resonant wooden/metal clock escapement body.
-   */
-  const scheduleClockTick = (offsetSec: number, isTock: boolean, intensity: number) => {
+  // Synthesize an unmistakable, loud mechanical clockwork TICK / TOCK
+  const scheduleClockTick = (
+    offsetSec: number,
+    isTock: boolean,
+    gainScale: number,
+    pitchBoost = 0,
+  ) => {
     const t = now + offsetSec;
 
-    // Sharp mechanical click transient (bandpass noise burst)
+    // 1) Sharp mechanical escapement click transient (filtered white noise)
     const clickSrc = ctx.createBufferSource();
-    clickSrc.buffer = getNoiseBuffer(ctx);
+    clickSrc.buffer = getWhiteNoiseBuffer(ctx);
+
     const clickFilter = ctx.createBiquadFilter();
     clickFilter.type = 'bandpass';
-    clickFilter.Q.value = 4.2;
-    clickFilter.frequency.setValueAtTime(isTock ? 1850 + urgency * 450 : 2550 + urgency * 650, t);
+    clickFilter.Q.value = 3.2;
+    clickFilter.frequency.setValueAtTime((isTock ? 2400 : 3400) + urgency * 900 + pitchBoost, t);
 
     const clickGain = ctx.createGain();
     clickGain.gain.setValueAtTime(0.0001, t);
-    clickGain.gain.linearRampToValueAtTime((0.52 + urgency * 0.26) * intensity, t + 0.002);
-    clickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.036);
+    clickGain.gain.linearRampToValueAtTime((0.46 + urgency * 0.22) * gainScale, t + 0.0015);
+    clickGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.032);
 
     clickSrc.connect(clickFilter).connect(clickGain).connect(out);
     clickSrc.start(t);
-    clickSrc.stop(t + 0.05);
+    clickSrc.stop(t + 0.04);
 
-    // Resonant metallic/woodblock clock-tick pitch snap
-    const snapOsc = ctx.createOscillator();
-    snapOsc.type = 'triangle';
-    const basePitch = isTock ? 1180 + urgency * 260 : 1620 + urgency * 380;
-    snapOsc.frequency.setValueAtTime(basePitch, t);
-    snapOsc.frequency.exponentialRampToValueAtTime(basePitch * 0.42, t + 0.032);
+    // 2) Crisp woodblock / brass clockwork body ping (gives unmistakable tick-tock tone)
+    const bodyOsc = ctx.createOscillator();
+    bodyOsc.type = 'triangle';
+    const startFreq = (isTock ? 1120 : 1580) + urgency * 480 + pitchBoost * 0.5;
+    bodyOsc.frequency.setValueAtTime(startFreq, t);
+    bodyOsc.frequency.exponentialRampToValueAtTime(startFreq * 0.52, t + 0.045);
 
-    const snapGain = ctx.createGain();
-    snapGain.gain.setValueAtTime(0.0001, t);
-    snapGain.gain.linearRampToValueAtTime((0.36 + urgency * 0.22) * intensity, t + 0.002);
-    snapGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.setValueAtTime(0.0001, t);
+    bodyGain.gain.linearRampToValueAtTime((0.42 + urgency * 0.2) * gainScale, t + 0.002);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
 
-    snapOsc.connect(snapGain).connect(out);
-    snapOsc.start(t);
-    snapOsc.stop(t + 0.065);
+    bodyOsc.connect(bodyGain).connect(out);
+    bodyOsc.start(t);
+    bodyOsc.stop(t + 0.08);
+
+    // 3) Tight metallic watch-bezel overtone for projection in a large hall
+    const rimOsc = ctx.createOscillator();
+    rimOsc.type = 'sine';
+    rimOsc.frequency.setValueAtTime((isTock ? 2250 : 2980) + urgency * 620, t);
+
+    const rimGain = ctx.createGain();
+    rimGain.gain.setValueAtTime(0.0001, t);
+    rimGain.gain.linearRampToValueAtTime((0.16 + urgency * 0.1) * gainScale, t + 0.0015);
+    rimGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+
+    rimOsc.connect(rimGain).connect(out);
+    rimOsc.start(t);
+    rimOsc.stop(t + 0.06);
   };
 
-  // Primary loud TICK on the second + crisp TO-CK on the half-second (accelerates to rapid double-ticking in final 3s)
-  scheduleClockTick(0, false, 1.0);
-  scheduleClockTick(0.5, true, 0.72);
+  // Primary loud TICK right on the second mark
+  scheduleClockTick(0, false, 1.0, 0);
+
+  // Escalating ticking urgency as completion nears:
   if (clamped <= 3) {
-    scheduleClockTick(0.25, true, 0.65);
-    scheduleClockTick(0.75, false, 0.88);
+    // Final 3 seconds: urgent quadruple-speed ticking (tick-tock-tick-tock)
+    scheduleClockTick(0.25, true, 0.78, 120);
+    scheduleClockTick(0.5, false, 0.94, 220);
+    scheduleClockTick(0.75, true, 0.86, 340);
+  } else if (clamped <= 6) {
+    // 6s -> 4s: crisp loud double-beat TICK-TOCK
+    scheduleClockTick(0.5, true, 0.76, 80);
+  } else {
+    // 10s -> 7s: steady authoritative TICK with lighter half-second TOCK
+    scheduleClockTick(0.5, true, 0.45, 0);
   }
 
-  // Subtle low countdown pulse thump underneath each second so the urgency builds toward completion
+  // Subtle tight low-end pulse on each full second so the ticking feels heavy and final
   const pulseOsc = ctx.createOscillator();
   pulseOsc.type = 'sine';
   pulseOsc.frequency.setValueAtTime(84 + urgency * 24, now);
-  pulseOsc.frequency.exponentialRampToValueAtTime(38, now + 0.22);
+  pulseOsc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
 
   const pulseGain = ctx.createGain();
   pulseGain.gain.setValueAtTime(0.0001, now);
-  pulseGain.gain.linearRampToValueAtTime(0.24 + urgency * 0.26, now + 0.008);
-  pulseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+  pulseGain.gain.linearRampToValueAtTime(0.22 + urgency * 0.18, now + 0.005);
+  pulseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
 
   pulseOsc.connect(pulseGain).connect(out);
   pulseOsc.start(now);
-  pulseOsc.stop(now + 0.3);
+  pulseOsc.stop(now + 0.22);
 }

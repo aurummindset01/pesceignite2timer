@@ -19,7 +19,7 @@ function easeInOutCubic(t: number): number {
 }
 
 const LAUNCH_MS = 1150;
-const ORBIT_MS = 4800; // 3 full revolutions (~1.6s per lap) around the Arc Reactor
+const ORBIT_MS = 4500; // 3 full revolutions (~1.5s per lap) around the Arc Reactor
 const RETURN_MS = 1150;
 const SPEAK_MS = 5200;
 const TOTAL_MS = LAUNCH_MS + ORBIT_MS + RETURN_MS + SPEAK_MS;
@@ -132,7 +132,7 @@ export function DoomHourlyPatrol({
         ringOpacity = t * 0.95;
         trailOpacity = t * 0.9;
       } else if (elapsed < LAUNCH_MS + ORBIT_MS) {
-        // Phase 2: 5 full 360-degree clockwise revolutions around the Arc Reactor clock with luminous trail
+        // Phase 2: 3 full 360-degree clockwise revolutions around the Arc Reactor clock with luminous trail
         const t = (elapsed - LAUNCH_MS) / ORBIT_MS;
         const angle = computeDoomOrbitAngle(t, DOOM_ORBIT_REVOLUTIONS);
         x = clock.cx + Math.cos(angle) * clock.radius;

@@ -3,6 +3,7 @@ import { DoomIntroMask } from '../components/DoomIntroMask';
 import { PresentationStage } from '../components/PresentationStage';
 import { useChronometer } from '../hooks/useChronometer';
 import { shouldShowIntroMask, EIGHT_HOURS_MS } from '../utils/timerLogic';
+import { stopIntroCountdownAudio, unlockAudioContext } from '../utils/soundEffects';
 import {
   fetchRemoteTimerState,
   resetRemoteTimerState,
@@ -88,6 +89,7 @@ export function EventPage() {
   }, [chronometer.startAfterIntroMask]);
 
   const handleResetTime = useCallback(() => {
+    stopIntroCountdownAudio();
     remoteIntroRef.current = false;
     lastRemoteStartRef.current = null;
     chronometer.resetTimer(EIGHT_HOURS_MS, false);
@@ -96,6 +98,17 @@ export function EventPage() {
       console.error('Could not reset the shared Supabase timer:', error);
     });
   }, [chronometer.resetTimer]);
+
+  // Passively unlock Web Audio API on first user interaction
+  useEffect(() => {
+    const unlock = () => unlockAudioContext();
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
 
   useEffect(() => {
     if (showIntroMask) return;
@@ -129,8 +142,8 @@ export function EventPage() {
         onCompleteHourlyDoom={chronometer.clearHourlyDoom}
         activeDoomWelcome={chronometer.activeDoomWelcome}
         onCompleteDoomWelcome={chronometer.clearDoomWelcome}
+        lastSoundCue={chronometer.lastSoundCue}
         starDriftEnabled={chronometer.starDriftEnabled}
-        onToggleRun={chronometer.toggleRunning}
         onResetTime={handleResetTime}
         onSeekProgress={chronometer.seekToProgress}
       />

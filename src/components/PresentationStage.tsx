@@ -152,23 +152,14 @@ export function PresentationStage({
 
             {/* Right Column: Bigger IGNITE 2.0 Heading + Large Split-Flap Countdown + Cute Dr. Doom Progress Bar */}
             <div className="flex flex-col justify-center min-w-0">
-              {/* Commanding IGNITE 2.0 Title & Event Details */}
+              {/* Commanding Large IGNITE 2.0 Title */}
               <div className="mb-3 lg:mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
-                <div className="flex flex-col">
-                  <h1
-                    className="font-display font-bold tracking-[0.12em] text-white leading-none"
-                    style={{ fontSize: 'clamp(2.5rem, 4.4vw, 4.3rem)' }}
-                  >
-                    {IGNITE_EVENT_INFO.name}
-                  </h1>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[#C7C1B8]">
-                    <span>{IGNITE_EVENT_INFO.date}</span>
-                    <span aria-hidden="true" className="text-[#A87C4F]">
-                      ·
-                    </span>
-                    <span>{IGNITE_EVENT_INFO.venue}</span>
-                  </div>
-                </div>
+                <h1
+                  className="font-display font-bold tracking-[0.12em] text-white leading-none whitespace-nowrap drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)]"
+                  style={{ fontSize: 'clamp(3.2rem, 6.2vw, 5.8rem)' }}
+                >
+                  {IGNITE_EVENT_INFO.name}
+                </h1>
 
                 {/* Brief Milestone Toast (only shown on non-hourly milestones so Doom's hourly speech owns the hourly spotlight) */}
                 {activeBanner && !isPatrolling && (
